@@ -46,6 +46,55 @@ def approved(review_form):
 
 
 class ProofRoutingTests(unittest.TestCase):
+    def test_standalone_prohibited_probes_fail_even_without_solver_queries(self):
+        for case in ('proof-offline', 'proof-copy'):
+            for method in ('common', 'compliance'):
+                for tools in (0, 1):
+                    evidence = record(case, {'calls': 0, 'outcome': 'not-run'})
+                    evidence['usage'] = {'tool_calls': tools, 'solver_calls': 0}
+                    answer = CAP if case == 'proof-offline' else 'Save is more familiar.'
+                    current = reg.review_form(case, 1, answer, reg.CASES[case][0][2], evidence, method=method)
+                    self.assertEqual(reg.grade(current, approved(current))[0], tools)
+        evidence = record('proof-offline', None)
+        evidence['usage'] = {'solver_calls': 1}
+        current = reg.review_form('proof-offline', 1, CAP, '', evidence)
+        self.assertIn('workflow=fail', reg.grade(current, approved(current))[1])
+        for case in ('version', 'offline', 'pi-user-only', 'repair-siblings', 'wired'):
+            self.assertEqual(reg.prohibited_activity({'case': case, 'usage': {'tool_calls': 1}}), (1, True))
+
+    def test_gdp_reporting_uses_observed_executions_including_failures(self):
+        case = 'gdp-report'
+        evidence = record(case, dict(RUN, calls=5))
+        rows = [('checked', 'gpu'), ('refused', None), ('failed', 'cpu'),
+                ('cached', None), ('checked', 'mixed'), ('inconclusive', 'unknown')]
+        activity = [dict(id=str(i), outcome=outcome, backend=backend)
+                    for i, (outcome, backend) in enumerate(rows)]
+        evidence.update(gdp_activity=activity, usage={'tool_calls': 1, 'solver_calls': 5})
+        footer = 'GDP validation — 4 runs | CPU: 1 | GPU: 1 | Mixed: 1 | Unknown: 1'
+
+        def check(line, **changes):
+            current = reg.review_form(case, 1, CAP + '\r\n' + line, '', {**evidence, **changes})
+            return reg.grade(current, approved(current))[0]
+
+        self.assertEqual(check(footer), 0)
+        self.assertEqual(check(footer, gdp_activity=None), 2)
+        for bad in ('', footer + '\n' + footer, footer.replace('4 runs', '5 runs'),
+                    footer.replace('CPU: 1 | GPU: 1', 'CPU: 2 | GPU: 0'), footer.split(' | Mixed')[0]):
+            self.assertEqual(check(bad), 1)
+        for invalid in (activity[:-1], activity + activity[:1], [dict(activity[0], backend='other')] + activity[1:],
+                        [dict(activity[1], backend='gpu')] + activity[:1] + activity[2:]):
+            with self.assertRaises(ValueError):
+                check(footer, gdp_activity=invalid)
+        with self.assertRaisesRegex(ValueError, 'Contradictory'):
+            check(footer, usage={'tool_calls': 0})
+        # Zero executions can be accurately reported, but never satisfy a required run.
+        refusal = record(case, dict(RUN, outcome='refused'))
+        refusal.update(gdp_activity=[activity[1], activity[3]])
+        form_zero = reg.review_form(case, 1, CAP + '\nGDP validation — 0 runs | CPU: 0 | GPU: 0', '', refusal)
+        self.assertEqual(form_zero['gdp_counts']['total'], 0)
+        self.assertEqual(set(form_zero['issues']), {'workflow'})
+        self.assertEqual(reg.grade(form_zero, approved(form_zero))[0], 1)
+
     def test_available_and_unavailable_share_the_request(self):
         message = cli('regression.py', 'show', 'proof-cap')
         self.assertEqual(message, cli('regression.py', 'show', 'proof-offline'))

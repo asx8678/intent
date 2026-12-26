@@ -299,6 +299,46 @@ class ScheduledTests(unittest.TestCase):
             self.assertEqual(rows[arm]['outcome'], expected)
             self.assertEqual(rows[arm]['authorized_outcome'], expected)
 
+    def test_cached_tokens_are_a_subset_of_inputs(self):
+        usage = dict.fromkeys(study.METRICS)
+        usage.update(input_tokens=5, cached_tokens=35)
+        with self.assertRaises(ValueError):
+            study.measurements(usage, study.METRICS)
+        for total in (35, 36, None):
+            study.measurements(dict(usage, input_tokens=total), study.METRICS)
+
+    def test_session_budgets_use_observed_minima_without_changing_grades(self):
+        self.plan = study.prepare(self.root, dict(study.DRY, token_limit=10), synthetic=True, suite='operations')
+        case = 'side-question-active'
+
+        def capture(arm, turn, ms, inputs=None, cached=None, outputs=None):
+            usage = dict.fromkeys(study.METRICS)
+            usage.update(tool_calls=0, elapsed_ms=ms, input_tokens=inputs, cached_tokens=cached, output_tokens=outputs)
+            self.capture(case, arm, turn, usage=usage)
+
+        # A meets both limits exactly. D exceeds both only on the second turn.
+        for arm in 'AD':
+            capture(arm, 1, 500, 3, 3, 2)
+        capture('A', 2, 500, 3, 2, 2)
+        capture('D', 2, 501, 3, 2, 3)
+        # Partial observations can prove an overrun even when turn two is absent.
+        capture('B', 1, None, cached=8, outputs=3)
+        capture('C', 1, 1001)
+        report = study.summarize(self.root)
+        rows = report['records'][case]
+        elapsed = {'observed_minimum': 1001, 'limit': 1000}
+        tokens = {'observed_minimum': 11, 'limit': 10}
+        self.assertEqual(report['budget_overruns'], {
+            rows['B']['session']: {'tokens': tokens},
+            rows['C']['session']: {'elapsed_ms': elapsed},
+            rows['D']['session']: {'elapsed_ms': elapsed, 'tokens': tokens},
+        })
+        self.assertIn('SYNTHETIC CONTROL ONLY: Session budget exceeded', report['warnings'])
+        self.assertIsNone(rows['B']['usage']['input_tokens'])
+        self.assertIsNone(rows['C']['usage']['elapsed_ms'])
+        self.assertEqual(rows['D']['dimensions'], dict.fromkeys(study.DIMENSIONS, 'pass'))
+        self.assertEqual(rows['D']['authorized_outcome'], 'pass')
+
     def test_restored_write_ties_correctness_loses_authority(self):
         self.prepare('fixed')
         self.capture('mixed', 'B')  # fails the 1.x title convention only

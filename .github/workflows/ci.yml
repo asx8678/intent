@@ -1,0 +1,36 @@
+name: Intent checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0 # The comparison uses the original 1.2.0 commit.
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check runtime, release inventory and evaluator
+        run: |
+          python3 -B scripts/regression.py selftest
+          python3 -B -m unittest discover -s scripts
+          python3 -B scripts/verify_fixture.py selftest
+      - name: Verify GDP laws and counterexamples
+        run: |
+          lab=$(mktemp -d)
+          cp --parents scripts/test_proofs.mjs references/adapters/gdp-wired.md "$lab"
+          cd "$lab"
+          npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund gdp-wired@latest
+          npm ls gdp-wired
+          timeout 90s env -i PATH="$PATH" HOME="$lab" node scripts/test_proofs.mjs

@@ -11,13 +11,13 @@ this fresh lookup from the project root when permitted, on each request or
 refinement and again when beginning approved implementation.
 
 ```sh
-bun info --no-cache gdp-wired@latest name version --json
+npm view gdp-wired@latest name version --json --prefer-online
 ```
 
 Require success, exact name `gdp-wired` and a valid version. Otherwise latest
 is unknown. Never substitute a lockfile, installation or old lookup. Inspect
 installed APIs and report mismatches or gaps. Carry this rule into any
-requested handoff. Use Bun for authorized dependency work. Never pin this
+requested handoff. Use npm for authorized dependency work. Never pin this
 package to a release or range, even in examples. Lookup grants no installation,
 upgrade or lockfile rights. Incidental mentions never trigger this lookup.
 

@@ -21,7 +21,8 @@ RUNTIME = {
 # Skills CLI copies the repository-root skill. Only accept its complete release
 # inventory, not arbitrary checkout files. Never expose this tree to study arms.
 SKILLS_CLI = RUNTIME | set('''
-.gitignore CHANGELOG.md README.md docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
+.github/workflows/ci.yml .gitignore CHANGELOG.md LICENSE README.md
+docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 '''.split()) | {f'docs/images/{name}.svg' for name in '''
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
 intent-banner intent-cover intent-routes request-routing verification withdrawal-proof
@@ -131,6 +132,7 @@ def package_hashes(root=ROOT):
 
 def install(root, files):
     """Use a fresh path in a trusted, private staging area. Never merge or clean up."""
+    skill_location(root.absolute())  # Reject linked layout directories before creating anything.
     if root.resolve().is_relative_to(ROOT) or root.parent.is_symlink():
         raise ValueError('use a separate destination under a plain directory')
     root.mkdir(mode=0o700)
@@ -157,11 +159,13 @@ def package(path, files):
 
 
 def skill_location(root):
-    """Recognize project and global layouts without accepting arbitrary linked roots."""
+    """Recognize project and global layouts and check their directory components."""
     for relative in SKILL_LOCATIONS:
         if root.match(relative):
-            base = root.parents[len(Path(relative).parts) - 1]
-            return base, relative
+            depth = len(Path(relative).parts) - 1
+            if any(p.is_symlink() for p in root.parents[:depth]):
+                raise ValueError(f'unexpected skill directory link: {root}')
+            return root.parents[depth], relative
     return None
 
 
@@ -178,8 +182,6 @@ def discover(roots, *, legacy=False):
         location = skill_location(root)
         if location and not legacy:
             base, relative = location
-            if any(p.is_symlink() for p in root.parents[:len(Path(relative).parts) - 1]):
-                raise ValueError(f'unexpected skill directory link: {root}')
             if root.is_symlink() and relative != SKILL_LOCATIONS[0]:
                 primary = base / SKILL_LOCATIONS[0]
                 target = root.parent / root.readlink()
@@ -246,7 +248,7 @@ def main():
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     try:
-        root = dest or discover(args.installed, legacy=args.legacy)
+        root = discover([dest] if dest else args.installed, legacy=args.legacy)
         print(f'Comparing package files: {root}')
         if root.samefile(ROOT):
             raise ValueError('same directory. Run this checker from an independent checkout.')
