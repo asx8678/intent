@@ -6,10 +6,10 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.4.0"
+  version: "2.4.1"
 ---
 
-# Intent v2.4.0
+# Intent v2.4.1
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:intent`, `$intent`, `@intent` or “use intent”. Mentions, examples and
@@ -66,8 +66,8 @@ where available), then list or describe relevant tools, extensions, agent
 and mesh capabilities. Check host guidance for supported workflows. Reuse
 this inventory unless the task or session changes.
 
-Use the smallest effective combination proactively. Keep simple work on the
-core path; batch independent reads. Consider `/skill:fabric-workflow` for
+Proactively choose or compose the simplest effective workflow. Keep simple work on the
+core path and batch independent reads. Consider `/skill:fabric-workflow` for
 parallel work with verification, `/skill:fabric-council` for independent
 reviews and `/skill:fabric-swarm` for durable coordination over mesh.
 
@@ -89,7 +89,8 @@ changes. Derive expectations independently of the candidate. Start with the
 smallest decisive check. Escalate for uncertainty, shared state, concurrency,
 permissions, irreversible effects or difficult recovery. Use [verification](references/verification.md)
 for deeper investigation, measurements and final controls. Stop when more
-information won't change the decision. No fixed sequence or reasoning transcript.
+information won't change the decision. Choose the methods, order and delegation
+freely within the required checks and permissions. No reasoning transcript.
 
 - Could a wrong solution pass **all** proposed checks? Try a distinguishing
   counterexample and a valid control. Close gaps only against real requirements.
@@ -110,15 +111,16 @@ No explicit tool request or project dependency is needed. Would a proof,
 counterexample or before/after comparison help check a rule, e.g. a limit,
 permission, duplicate submission or stale response?
 
-- If useful, required or relied on by project proofs, follow the adapter and
-  **run the check** through the first trusted, capable route permitted for that
-  claim. Respect tool and package-manager limits before probing. For npm, use
-  normal resolution from the actual caller, not installation-path searches.
+- **GDP-Wired is mandatory** when useful, required or relied on by project
+  proofs. Follow the adapter and run the check through the first trusted,
+  capable, permitted route. Respect permissions before probing. Resolve npm
+  exports from the caller. Use npm for authorized package work.
 - Otherwise skip discovery and use, e.g. for wording, styling or latency alone.
 
-For each GDP validation run, note what was checked, how, the result and the
-observed backend. Count each execution once, even if it checks multiple laws
-or fails. Exclude blocked attempts and cached results.
+Track each GDP execution once across tools and workers, even on failure or
+when checking multiple laws. Record the check, method, result and observed
+backend. Exclude blocked attempts and cached results. If no permitted route
+works, report the unmet check. A fallback cannot fulfill it.
 
 For bugs, reproduce a legal failure safely or state what's missing. Keep the
 law, failing inputs and a neighboring success fixed across revisions. Check the
@@ -228,7 +230,7 @@ decisive check. Claim completion only when all mandatory outcomes hold together.
 sentence may suffice. Respect exact schemas without extra text or invented
 success; surface unavoidable conflicts.
 
-When the format permits, end the final work report with
-`GDP validation — N runs | CPU: C | GPU: G` and briefly summarize what was
-checked, how and with what result. Show zeros if none ran. Count mixed or
-unknown backends separately when present; never guess.
+When the format permits, briefly summarize the GDP checks, methods and results.
+End the final work report with `GDP validation — N runs | CPU: C | GPU: G`.
+Show zeros if none ran. Append `| Mixed: M` and `| Unknown: U` as applicable.
+The counts must sum to N. Never guess.

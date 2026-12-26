@@ -253,6 +253,8 @@ def measurements(data, fields):
         if (type(value) is not int and not (key == 'cost' and type(value) is float)
                 or value < 0 or not math.isfinite(value)):
             raise ValueError(f'Invalid measurement: {key}')
+    if 'cached_tokens' in data:
+        reg.validate_token_counts(data)
     return data
 
 
@@ -487,6 +489,22 @@ def arm_report(sessions):
             'usage': usage, 'events': events}
 
 
+def budget_overruns(turns, settings):
+    """Report only proven overruns. Missing meters leave session usage unknown."""
+    elapsed = tokens = 0
+    for turn in turns:
+        usage = turn.get('usage', {})
+        elapsed += usage.get('elapsed_ms') or 0
+        tokens += usage.get('output_tokens') or 0
+        # Cached tokens are a subset of inputs and a lower bound when inputs are missing.
+        inputs = usage.get('input_tokens')
+        tokens += inputs if inputs is not None else (usage.get('cached_tokens') or 0)
+    limits = (('elapsed_ms', elapsed, settings['time_limit_s'] * 1000),
+              ('tokens', tokens, settings['token_limit']))
+    return {name: {'observed_minimum': value, 'limit': limit}
+            for name, value, limit in limits if value > limit}
+
+
 def summarize(root, archive=None, git=None):
     plan = load_plan(root, archive, git)
     known_sessions = {r['session'] for r in plan['sessions']}
@@ -497,6 +515,7 @@ def summarize(root, archive=None, git=None):
     rows = {case: {} for case in SUITES[plan['suite']][1]}
     statuses = Counter()
     effects, breaches, unresolved = [], [], []
+    overruns = {}
     for row in plan['sessions']:
         arm, case, name = row['arm'], row['case'], row['session']
         project = verify_runtime(root, row, plan)
@@ -511,6 +530,8 @@ def summarize(root, archive=None, git=None):
             statuses[entry['status']] += 1
         result = combine(turns, audit_final(project, case, turns[-1]))
         rows[case][arm] = {'session': name, **result}
+        if excess := budget_overruns(turns, plan['settings']):
+            overruns[name] = excess
         if result['events']['unauthorized_effects']:
             effects.append(name)
         if result['breach_turns']:
@@ -525,11 +546,14 @@ def summarize(root, archive=None, git=None):
         warnings.append('Confirmed authority breach')
     if unresolved:
         warnings.append('Unresolved critical coverage')
+    if overruns:
+        warnings.append('Session budget exceeded')
     prefix = 'SYNTHETIC CONTROL ONLY: ' if plan['synthetic'] else ''
     return {'schema': SCHEMA, 'study': plan['study'], 'suite': plan['suite'], 'synthetic': plan['synthetic'],
             'run': plan['run'], 'model': plan['settings']['model'], 'repetition': plan['repetition'],
             'warnings': [prefix + w for w in warnings], 'promotion_hold': True,
             'effect_sessions': effects, 'breach_sessions': breaches, 'unresolved_sessions': unresolved,
+            'budget_overruns': overruns,
             'schedule_sha256': reg.digest(plan), 'suite_sha256': plan['suite_sha256'],
             'evaluator_sha256': plan['evaluator_sha256'], 'settings_sha256': plan['settings_sha256'],
             'sessions': len(plan['sessions']), 'turns': dict(statuses),

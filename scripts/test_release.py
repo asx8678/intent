@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -18,7 +19,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '2.4.0'
+CURRENT_VERSION = '2.4.1'
 
 
 class VersionTests(unittest.TestCase):
@@ -107,15 +108,19 @@ class VersionTests(unittest.TestCase):
 
     def test_skills_cli_tree_and_known_aliases_are_checked_in_full(self):
         primary = self.root / '.agents/skills/intent'
-        paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md')]
-        for folder in ('agents', 'assets', 'references', 'docs', 'scripts'):
-            paths.extend(p for p in (HERE.parent / folder).rglob('*') if p.is_file()
-                         and '__pycache__' not in p.parts and not p.name.startswith('.'))
-        self.assertEqual({p.relative_to(HERE.parent).as_posix() for p in paths}, release.SKILLS_CLI)
-        for path in paths:
-            dest = primary / path.relative_to(HERE.parent)
+        # Derive the release tree independently so new root files and hidden folders are covered.
+        source = HERE.parent
+        if (source / '.git').exists():
+            tracked = subprocess.check_output(['git', '-C', source, 'ls-files', '-z'])
+            paths = set(os.fsdecode(tracked).split('\0')) - {''}
+        else:  # Clean source export without Git metadata.
+            paths = {p.relative_to(source).as_posix() for p in source.rglob('*')
+                     if p.is_file() and '__pycache__' not in p.parts}
+        self.assertEqual(paths, release.SKILLS_CLI)
+        for name in paths:
+            dest = primary / name
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(path.read_bytes())
+            dest.write_bytes((source / name).read_bytes())
         aliases = [self.root / '.gemini' / group / 'skills/intent' for group in ('config', 'antigravity-cli')]
         for alias in aliases:
             alias.parent.mkdir(parents=True)
@@ -146,6 +151,21 @@ class VersionTests(unittest.TestCase):
             aliases[0].unlink()
             aliases[0].symlink_to(HERE.parent, target_is_directory=True)
             self.assertIn('link', cli('intent_version.py', '--installed', aliases[0], status=1))
+
+    def test_linked_layout_is_rejected_before_install_and_on_verify(self):
+        for i, location in enumerate(release.SKILL_LOCATIONS):
+            with self.subTest(location=location):
+                home = self.root / str(i)
+                first, *rest = Path(location).parts
+                real = home / 'shared'
+                target = real.joinpath(*rest)
+                target.parent.mkdir(parents=True)
+                (home / first).symlink_to(real, target_is_directory=True)
+                dest = home / location
+                self.assertIn('directory link', cli('intent_version.py', '--install', dest, status=2))
+                self.assertFalse(target.exists())
+                cli('intent_version.py', '--install', target)
+                self.assertIn('directory link', cli('intent_version.py', '--installed', dest, status=1))
 
     def test_relative_checkout_and_mixed_fences(self):
         self.assertEqual(release.package_hashes(Path(os.path.relpath(HERE.parent))), release.package_hashes())

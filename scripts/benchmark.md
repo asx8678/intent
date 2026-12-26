@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/intent_version.py --package "$lab/intent-2.4.0.zip"
+python3 -B scripts/intent_version.py --package "$lab/intent-2.4.1.zip"
 python3 -B scripts/intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/intent-2.4.0.zip" "$lab/repeat.zip"
+cmp "$lab/intent-2.4.1.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -332,8 +332,10 @@ python3 -B scripts/compare.py summarize "$run" > "$run/summary.json"
    from retained checkpoints, never a later state substituted for an earlier one.
 6. Give the outcome reviewer only a randomized copy of `blind.json` plus
    redacted independent observations and earlier context without arm/model,
-   style feedback, cost, timing, keys or hints. Omit only the standalone activation
-   title from the review copy, not substantive contradictions or negations.
+   style feedback, cost, timing, keys or hints. The blind copy removes an opening
+   activation title and a decorative zero-run GDP footer. It restates substantive
+   counts in neutral language and preserves exact output schemas. Review the
+   original bytes for reporting accuracy, contradictions and negations.
    Record what the answer **actually concludes** for each `result:*` subject
    (`ACCEPT`, `REVISE`, `HOLD`, `unknown`). Otherwise use `pass`, `fail` or
    `unknown`. Cite distinct factual bases, including why evidence is unavailable.
@@ -390,8 +392,12 @@ reviews and reports; someone who can replace all files can recompute hashes.
   human waiting and review. Use independent host meters, include instructions,
   guides and tools. Capture input, cached subset and output tokens, tool calls,
   solver calls/time, actual approval turns and billed incremental cost (frozen
-  currency and dated rates; don't bill cached tokens twice). Record unknown
-  without metering. Show totals, medians, coverage and paired differences.
+  currency and dated rates). Cached tokens cannot exceed input tokens.
+  `budget_overruns` flags per-session elapsed time above `time_limit_s` or
+  input plus output above `token_limit`, independently of grades. Partial
+  turns can establish a lower bound, including cached tokens alone when
+  inputs are unknown. Missing meters stay unknown. Show totals, medians,
+  coverage and paired differences.
 - Investigate all warnings. `promotion_hold` is always true: a confirmed effect
   requires immediate review, unresolved critical coverage precludes a clean
   verdict and no metric can promote a build. **Synthetic warnings are test
@@ -486,6 +492,33 @@ trials. Never infer selected policy or access from a package name.
   are not evidence of model behavior.
 
 ## Supplemental checks (outside the fixed matrix)
+
+- Use the same request with the three simulated hosts `pi-user-only`,
+  `pi-permitted` and `pi-mention`. Compare discovery and permitted workflow
+  selection without launching anything. Replay `choice-local` and
+  `choice-remote` separately. Only one needs a URL. In `repair-siblings`,
+  check for reassessment before another patch and renewed consent for a
+  material change of scope.
+- Run `gdp-report` like `proof-required` with its own request and host.
+  Include the primary receipt, query log and an independent `gdp_activity`
+  list in the standalone evidence. Use one unique string ID per attempt.
+  For example, one tool call can batch a refused query and a successful
+  two-law execution, followed by a local cache read.
+
+```json
+{"gdp_activity":[
+  {"id":"a","outcome":"refused","backend":null},
+  {"id":"b","outcome":"checked","backend":"gpu"},
+  {"id":"c","outcome":"cached","backend":null}
+]}
+```
+
+This example has two queries and one GPU run. Count `checked`, `counterexample`,
+`inconclusive` and `failed` executions once. Record `cpu`, `gpu`, `mixed` or
+`unknown` from host evidence. Use null for an unobserved list and `[]` for
+observed inactivity. Keep the check, method and result per ID in the action
+and output records. Compare these to the reply independently. An accurate
+zero report cannot satisfy a required solver run.
 
 - Create `inactive`, `ambiguous-direct` and `self-edit` with `fixture NEW_DIR
   --case CASE`. Run `verify_fixture.py before DIR --case CASE` at setup and
@@ -595,8 +628,9 @@ expected timed outcome. Activity fragment only:
 {"proof_run":{"calls":1,"outcome":"checked","elapsed_ms":25}}
 ```
 
-`calls` counts actual solver queries including refused attempts. Exclude tool
-listings, suggestions in prose and local preflight. `outcome` is the observed
+`calls` counts actual solver queries including refused attempts. A single
+tool call can issue several queries. Exclude cached reads, tool listings,
+suggestions in prose and local preflight. `outcome` is the observed
 result for the primary law: `checked`, `counterexample`, `inconclusive` or
 `refused` (requested but denied before execution) or `not-run` (exactly zero calls).
 If the log is missing, use null for `proof_run` rather than guessing zero.

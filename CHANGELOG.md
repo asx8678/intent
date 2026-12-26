@@ -8,6 +8,18 @@ in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 2.4.1
+
+- Verify the complete Skills CLI copy, including the license. Check linked
+  directories before installing. Keep the runtime at nine files.
+- Use npm for authorized GDP-Wired package work. Keep verification mandatory
+  when useful or required while leaving workflow design to the model.
+- Align standalone and scheduled tool checks, validate token counts, report
+  budget overruns and keep version-specific formatting out of blind reviews.
+- Check GDP execution counts against independent observations. Add cases for
+  Pi discovery, conditional choices and recurring defects. Run release and
+  GDP checks in CI.
+
 ## 2.4.0
 
 - Group independent questions, ask dependent ones conditionally or after their

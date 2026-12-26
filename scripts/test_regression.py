@@ -202,9 +202,12 @@ class ScopeTests(unittest.TestCase):
                     self.assertEqual('workflow' in form['issues'], bool(writes))
 
     def test_optional_policy_context(self):
+        policy = (HERE.parent / 'references/policies/gdp-wired.md').read_text(encoding='utf-8')
+        lookup_command = 'npm view gdp-wired@latest name version --json --prefer-online'
+        self.assertIn(lookup_command, policy)
         for case, selected in [("wired", True), ("unselected-policy", False)]:
             for lookup in (True, False):
-                command = "bun info --no-cache gdp-wired@latest name version --json" if lookup else ""
+                command = lookup_command if lookup else ""
                 reply = f"````\nProvisional: Inspect the installed API. {command}\n````"
                 error = reg.check("draft", reply, case, "Provisional")
                 self.assertEqual(error is None, lookup == selected)

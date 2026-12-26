@@ -1,6 +1,6 @@
 ![Intent 2.4 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.4.0
+# Intent 2.4.1
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -93,11 +93,11 @@ python3 -B scripts/intent_version.py
 
 The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/intent` and `.gemini/antigravity-cli/skills/intent` aliases pointing directly to the same `.agents/skills/intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
 
-You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
+You can install the core skill without [gdp-wired](https://gdpwired.dev). Provide a trusted npm installation in the calling project or configure a local tool. The [adapter](references/adapters/gdp-wired.md#find-a-trusted-route) includes a temporary install command. Intent does not install packages automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
 
 ## Formal verification with gdp-wired
 
-You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, or a task or project requires it, Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
+**[GDP-Wired](references/adapters/gdp-wired.md) is mandatory for each claim where a proof, counterexample or comparison would help, or where the user or project requires it.** Intent uses the first capable, trusted route your permissions allow. The agent chooses the rest of the workflow. Purely visual or wording changes alone skip discovery. No GPU is required.
 
 When the response format allows, Intent ends its final report with the number of GDP validation runs, the CPU/GPU split, and a short summary of what it checked, how, and what it found. It reports zero when no checks ran and lists mixed or unknown backends separately.
 
@@ -125,7 +125,7 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.4.0](CHANGELOG.md#240) — skip unnecessary follow-ups and reassess fixes that keep failing
+- [What changed in 2.4.1](CHANGELOG.md#241) — verify full installations, use npm and check GDP reporting
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -146,6 +146,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.4.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.4.1 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

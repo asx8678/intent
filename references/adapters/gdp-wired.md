@@ -12,11 +12,14 @@ Filter by permissions first. Prefer verified project bindings or configured
 tools. A data-only grant doesn't permit shell probes. Stop at the first capable
 route; a missing CLI doesn't rule out an SDK.
 
-For npm, resolve the needed export from the actual caller, not the skill
-directory (e.g. `import.meta.resolve('gdp-wired/agent-consult')` without
-importing it). An existing, inspected offline npm command is another option.
-For npm-only work stop there: no installation-path searches, other managers
-or fetch-capable launchers. Use other local routes only where authorized.
+Resolve npm exports from the actual caller (e.g.
+`import.meta.resolve('gdp-wired/agent-consult')` without importing it).
+An existing, inspected offline npm command is another option. No installation-path
+searches, other package managers or fetch-capable launchers for discovery.
+Keep configured tools and native bindings available where authorized.
+For an authorized temporary install in a disposable project use
+`npm install --ignore-scripts --no-save --package-lock=false gdp-wired@latest`.
+Respect any narrower limits, then repeat resolution and inspection.
 
 Inspect each resolved target, version, API, provenance and effects **before**
 loading it, including parsers. The names below are capability checks, not a
