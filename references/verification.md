@@ -5,9 +5,8 @@ Don't add a test or rehearse a patch before [authorization](../SKILL.md#authoriz
 
 ## Ground truth and coverage
 
-Separate the desired result, the rule that defines it, the current observation
-and the suggested implementation. Look for an existing solution through the
-active entry point, configuration and actual version. Verify compatibility
+Establish [ground truth](ground-truth.md) before changing anything. Look for
+an existing solution through the active entry point, configuration and actual version. Verify compatibility
 against the resolved API. Distinguish installed, locked and published versions.
 Check changing external facts at primary sources only if permitted. Resolve
 conflicts by authority, scope and freshness; repeated copies aren't corroboration.
@@ -24,6 +23,12 @@ effective configuration, environment, method and raw result. Share common contex
 once. A changed premise, dependency, test or artifact invalidates dependent
 claims unless independence is established. Don't fabricate run IDs.
 
+Capture what must **remain absent** too: setup hooks, mocks, overrides, filters,
+extra registrations or generated replacements. Compare the effective environment,
+not just tracked files. If a new setup hook changes what runs, HOLD preservation
+until independently repeated under the original conditions. Report an observed
+forbidden edit separately; unexplained setup drift alone doesn't identify its author.
+
 ## Investigate and choose
 
 Follow the active path from the caller through storage, affected interfaces,
@@ -31,7 +36,9 @@ shared state and indirect consumers. Match traces to the request, build, time
 window and effective options. Include retries and successful neighbors. Missing
 logs don't disprove an incident. Follow the first divergence. Vary one factor
 where competing explanations predict different outcomes. A valid violation
-doesn't establish frequency or cause. Don't patch a suspicion.
+doesn't establish frequency or cause. Don't patch a suspicion. If repeated
+searches yield the same evidence, change observer, trace a consumer or test
+a rival explanation rather than widening the search without a prediction.
 
 Compare alternatives only for material trade-offs or on request. Include no
 change. Apply the same criteria, refusal cases, resource limits and recovery
@@ -96,6 +103,10 @@ any unchecked boundary.
 Exercise the affected interface and downstream journeys on the final target.
 Rerun relevant regressions, controls and measurements. Inspect selection, actual
 assertions, skips and exclusions: an empty file can appear as a passing test.
+Freeze required groups and named cases before editing. Compare discovered,
+executed and passing identities. Check missing, duplicated, renamed, skipped,
+focused and unexpectedly empty cases. A replacement can't hide a lost test
+behind an equal total. Inspect what each assertion can still detect.
 Judge procedure and product separately. Don't weaken coverage. Compare failure
 signatures, assertions and symptoms under matched conditions, not just totals.
 Separate pre-existing, resolved, changed and new failures. Explain intentional

@@ -74,7 +74,11 @@ stays a separate procedure gap even if another argument settles the result.
 
 Try a plausible wrong implementation against **all** the laws. Exhibit a legal
 trace to each material trigger, including triggers inside implications. Check
-both sides of boundaries and compare outcomes for cases the implementation
+the entire legal window for multi-step implications: a reachable first event
+and an independently possible last event need not coexist in one run. Replay
+each prefix, including intermediate outputs. A transient excess followed by a
+refund still violates an always-on cap. Check both sides of boundaries and
+compare outcomes for cases the implementation
 might conflate. If possible, let the next result vary freely: can it satisfy
 all the laws yet violate the requirement? Conversely, don't reject permitted
 alternatives. Keep a valid control and a fault rejected for the intended reason.
@@ -86,7 +90,10 @@ violation. Distinguish failure to prove from a proved failure. A model witness
 is a product counterexample only if the implementation admits it.
 
 Bind results to IDs, revision, domain, method, checked statements, assumptions
-and budget. Independently observe actual inputs, outputs, state and committed
+and budget. Reuse only the original checked receipt with matching statements,
+premises, scope, subject and verifier revisions. A renamed duplicate predicate
+doesn't cover a missing obligation. Report conditional or partial results as
+such. Independently observe actual inputs, outputs, state and committed
 effects. Test a mismatched observation. Conformance of sampled runs is not an
 all-runs proof. Recheck affected claims on the final revision and report model,
 source and runtime coverage separately.

@@ -22,6 +22,21 @@ for routing and output boundaries.
   uncertain, require a permitted check first and request the smallest missing
   excerpt if unavailable. Defer only dependent work. A filename isn't evidence.
 
+## Simulate the recipient
+
+Check the final copy from a fresh session, not from your own context:
+
+- With checkout access, give the revision, relative path, symbol and what to
+  verify locally. Don't assume the same workspace, installed tools or permissions.
+- For a tool-free recipient, include the smallest authorized excerpt or attach
+  the actual input. A private link or a path they can't open isn't a substitute.
+- If the material can't travel, name the missing fact and safe way to obtain
+  it. Never grant the recipient new access to make the instructions work.
+
+Compare protected literals after assembly, including nested fences, tabs,
+line endings, Unicode and placeholders. Preserve the user's voice. For an
+edit of an existing prompt use [prompt improvement](prompts.md).
+
 ## Make the text portable
 
 Include exact literals, corrections, agreed branches (not option letters),

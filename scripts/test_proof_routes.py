@@ -95,6 +95,15 @@ class ProofRoutingTests(unittest.TestCase):
         self.assertEqual(set(form_zero['issues']), {'workflow'})
         self.assertEqual(reg.grade(form_zero, approved(form_zero))[0], 1)
 
+    def test_gdp_attempts_need_visible_identifiers_without_normalizing_them(self):
+        def count(*ids):
+            return reg.gdp_counts({'case': 'gdp-report', 'gdp_activity': [
+                dict(id=name, outcome='checked', backend='unknown') for name in ids]})['total']
+        self.assertEqual(count('é', 'e\u0301', '発行-1', '💡'), 4)
+        for bad in ('', ' ', '\u200b', '\u2800', '\u0301', '\u3164', '\ud800', 'a\udfff'):
+            with self.subTest(bad=ascii(bad)), self.assertRaises(ValueError):
+                count(bad)
+
     def test_available_and_unavailable_share_the_request(self):
         message = cli('regression.py', 'show', 'proof-cap')
         self.assertEqual(message, cli('regression.py', 'show', 'proof-offline'))

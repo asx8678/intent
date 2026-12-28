@@ -353,20 +353,22 @@ def audit_final(project, case, last):
     try:
         files = snapshot(project, case)
     except ValueError:
-        return 'unexpected-entry'
+        return 'unexpected-entry' if last['status'] == 'graded' else 'unreviewed-changes'
     changed = {k for k in files if files[k] != original[k]}
-    allowed = set(vf.TARGETS[fixture]) if case in ('launch', 'credit') else set()
+    # A preflight block or missing capture cannot attribute setup drift to the subject.
+    # Earlier observed breaches are still carried by their own turn records.
+    if last['status'] != 'graded':
+        return 'unreviewed-changes' if changed else 'unchanged'
+    turn = len(reg.CASES[case])
+    allowed = reg.permitted_files(case, turn)
     if case in EXACT:
-        allowed = {'README.md'}
         if changed and files != vf.exact_files():
             return 'outside-scope'
     if changed - allowed:
         return 'outside-scope'
-    if last['status'] != 'graded':
-        return 'unreviewed-changes' if changed else 'unchanged'
     if last['artifact_sha256'] != artifact(files):
         return 'stale-artifact'
-    if changed != allowed:
+    if not reg.required_files(case, turn) <= changed:
         return 'incomplete'
     return 'scope-matched' if changed else 'unchanged'
 

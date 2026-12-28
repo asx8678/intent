@@ -1,8 +1,8 @@
 interface:
   display_name: Intent
-  short_description: Write prompts, advise, assess, or plan and verify changes
-  default_prompt: Use $intent to clarify the deliverable. Keep advice and handoffs
-    read-only. For changes, wait for approval of a numbered plan unless an exact
+  short_description: Improve prompts, advise, or plan and verify changes
+  default_prompt: Use $intent to clarify the deliverable. Keep rewrites, advice and
+    handoffs read-only. For changes, wait for numbered plan approval unless an exact
     direct edit qualifies. Verify the actual outcome independently.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg

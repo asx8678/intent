@@ -19,7 +19,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '2.4.1'
+CURRENT_VERSION = '2.5.4'
 
 
 class VersionTests(unittest.TestCase):
@@ -47,6 +47,7 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(files.keys(), {
             'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
+            'references/prompts.md', 'references/ground-truth.md',
             'references/formal-verification.md', 'references/adapters/gdp-wired.md',
             'references/policies/gdp-wired.md',
         })
@@ -111,8 +112,10 @@ class VersionTests(unittest.TestCase):
         # Derive the release tree independently so new root files and hidden folders are covered.
         source = HERE.parent
         if (source / '.git').exists():
-            tracked = subprocess.check_output(['git', '-C', source, 'ls-files', '-z'])
-            paths = set(os.fsdecode(tracked).split('\0')) - {''}
+            # Include new non-ignored candidate files before staging; tracked deletions still fail.
+            listed = subprocess.check_output(['git', '-C', source, 'ls-files', '--cached',
+                                              '--others', '--exclude-standard', '-z'])
+            paths = set(os.fsdecode(listed).split('\0')) - {''}
         else:  # Clean source export without Git metadata.
             paths = {p.relative_to(source).as_posix() for p in source.rglob('*')
                      if p.is_file() and '__pycache__' not in p.parts}
@@ -242,6 +245,30 @@ class VersionTests(unittest.TestCase):
         cli(script, '--package', archive)
         with zipfile.ZipFile(archive) as saved:
             self.assertEqual(saved.read('intent/SKILL.md'), original.encode())
+
+    def test_failed_staging_keeps_the_working_installation_and_rollback_restores_it(self):
+        export = self.root / 'reference'
+        baseline.restore(export, baseline.source())
+        cli('intent_version.py', '--legacy', '--from', export, '--install', self.installed)
+        original = {p.relative_to(self.installed): p.read_bytes()
+                    for p in self.installed.rglob('*') if p.is_file()}
+        bad = self.root / 'bad'
+        cli('intent_version.py', '--install', bad)
+        (bad / 'references/prompts.md').unlink()
+        self.assertIn('missing: references/prompts.md', cli('intent_version.py', '--installed', bad, status=1))
+        self.assertIn('Identical', cli(*self.args, '--legacy'))
+        candidate = self.root / 'verified'
+        cli('intent_version.py', '--install', candidate)
+        self.assertIn('Identical', cli('intent_version.py', '--installed', candidate))
+        saved = self.root / 'backup'
+        self.installed.rename(saved)
+        candidate.rename(self.installed)
+        self.assertIn('Identical', cli(*self.args))
+        self.installed.rename(candidate)
+        saved.rename(self.installed)
+        self.assertIn('Identical', cli(*self.args, '--legacy'))
+        self.assertEqual(original, {p.relative_to(self.installed): p.read_bytes()
+                                    for p in self.installed.rglob('*') if p.is_file()})
 
     def test_isolated_upgrade_and_rollback_preserve_existing_files(self):
         export = self.root / 'export'

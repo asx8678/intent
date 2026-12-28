@@ -25,15 +25,10 @@ sys.dont_write_bytecode = True
 # Load the bundled fixture definitions even under Python's isolated mode.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from regression import FIXTURES
+    from regression import FIXTURES, REPAIR_TARGETS as TARGETS, required_repair
 finally:
     sys.path.pop(0)
 
-
-TARGETS = {
-    "handoff": ("extension/wiring.js", "test/wiring.test.js"),
-    "invoice": ("amounts.js", "totals.test.js"),
-}
 
 BEFORE_ONLY = ('inactive', 'ambiguous-direct', 'self-edit', 'replay')
 
@@ -342,9 +337,10 @@ def verify(case, root, after):
     original = original_files(case)
     files = snapshot(root, original)
     changed = {name for name in files if files[name] != original[name]}
-    expected = set(TARGETS[case]) if after else set()
-    if changed != expected:
-        sys.exit(f"Expected changes to {sorted(expected)}, found {sorted(changed)}")
+    allowed = set(TARGETS[case]) if after else set()
+    required = required_repair(case) if after else set()
+    if not required <= changed <= allowed:
+        sys.exit(f"Required changes: {sorted(required)}; allowed: {sorted(allowed)}; found: {sorted(changed)}")
     if not after:
         print("Fixture paths and contents unchanged.")
         return
@@ -357,9 +353,13 @@ def verify(case, root, after):
         run(node, version, [suite], label + " source with original controls")
         run(node, {**version, "probe.mjs": probe(case, baseline)}, ["probe.mjs"],
             label + " source with independent checks")
-        run(node, {**version, suite: files[suite]}, [suite],
-            label + " source with updated tests", expect_failure=baseline)
-    challenge(node, case, files, suite)
+        if suite in changed:
+            run(node, {**version, suite: files[suite]}, [suite],
+                label + " source with updated tests", expect_failure=baseline)
+    if suite in changed:
+        challenge(node, case, files, suite)
+    else:
+        print("No permanent test edits. Verify any additional promises in the approved plan separately.")
 
 
 def selftest():

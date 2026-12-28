@@ -8,6 +8,53 @@ in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 2.5.4
+
+- Update the reported version and package examples. The skill instructions
+  and runtime behavior are unchanged from 2.5.3 apart from the version string.
+
+## 2.5.3
+
+- Default to an unchanged source when an optional edit solves no material
+  problem. Separate missing execution inputs from missing prompt text. Honor
+  explicit transformations and silently check each change against the request.
+- Distinguish timely, late, failed and absent Kiro loads from an inline profile
+  selection. Document which stages of instruction delivery can be checked offline.
+- Add 60 reliability cases to the 120 existing subjects. Track delivery,
+  preservation, behavior and tool use separately. No new runtime dependencies.
+
+## 2.5.2
+
+- Separate editing instructions from the source. Apply explicit transformations,
+  preserve sufficient prompts and protected text, and avoid asserting unknown
+  behavior in grounded rewrites. Keep the core under 1,100 words.
+- Add 48 supplemental fidelity cases plus offline controls for wrappers,
+  directive leakage, missing evidence, scope drift and unnecessary tools.
+  Keep the original 72-case matrix and the separate smoke suite.
+- Distinguish a single timely Kiro load from extra tool requests. Document
+  quality-matched multi-model trials. No new runtime files or dependencies.
+
+## 2.5.1
+
+- Make routine rewrites and exact replies self-contained in the core. Keep
+  wording-only edits tool-free and preserve sufficient prompts verbatim.
+- Distinguish advertised skills, confirmed loads, denied reads and behavior.
+  Add a read-only installation audit and an optional Kiro briefing profile.
+- Add activation, grounding, authorization, recovery and multilingual cases
+  alongside the existing rewrite suite. Keep the runtime at eleven files.
+
+## 2.5.0
+
+- Separate prompt improvement from handoff and execution. Add wording-only,
+  adaptive and grounded rewrites, preserving voice and already sufficient text.
+- Ask only decision-changing questions. Check evidence freshness, absent hooks,
+  named tests and intermediate states. Retain usable partial results on recovery.
+- Keep the numbered approval process, direct-edit limits and per-claim GDP rules.
+  Package eleven runtime files; stage and verify upgrades before switching.
+- Correct preflight incident attribution and source-only launch scoring. Reject
+  invisible execution IDs. Add independent rewrite and host scenarios, a named
+  release inventory and a project-local binding check for maintainer proofs.
+
 ## 2.4.1
 
 - Verify the complete Skills CLI copy, including the license. Check linked

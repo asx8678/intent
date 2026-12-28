@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = {
     'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
     'references/handoff.md', 'references/verification.md',
+    'references/prompts.md', 'references/ground-truth.md',
     'references/consequential-work.md', 'references/formal-verification.md',
     'references/adapters/gdp-wired.md', 'references/policies/gdp-wired.md',
 }
@@ -28,11 +29,14 @@ approval-loop change-path evidence-results execution-workflow filter-checks gdp-
 intent-banner intent-cover intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
 Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py intent_version.py regression.py
-test_baseline.py test_compare.py test_docs.py test_findings.py test_histories.py test_laws.py
+check_release.py kiro.py portability.py release-tests.json test_portability.py test_reliability.py
+test_baseline.py test_compare.py test_docs.py test_efficiency.py test_fidelity.py
+test_findings.py test_histories.py test_laws.py test_preservation.py
 test_measurement.py test_outcomes.py test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
 '''.split()}
 SKILL_LOCATIONS = ('.agents/skills/intent', '.gemini/config/skills/intent', '.gemini/antigravity-cli/skills/intent')
+KIRO_LOCATION = '.kiro/skills/intent'
 
 # Numeric versions only; experimental builds are distinguished by digest. Keep the metadata, injected title and newest release in sync.
 VERSION = r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}'
@@ -160,7 +164,7 @@ def package(path, files):
 
 def skill_location(root):
     """Recognize project and global layouts and check their directory components."""
-    for relative in SKILL_LOCATIONS:
+    for relative in (*SKILL_LOCATIONS, KIRO_LOCATION):
         if root.match(relative):
             depth = len(Path(relative).parts) - 1
             if any(p.is_symlink() for p in root.parents[:depth]):
@@ -182,7 +186,7 @@ def discover(roots, *, legacy=False):
         location = skill_location(root)
         if location and not legacy:
             base, relative = location
-            if root.is_symlink() and relative != SKILL_LOCATIONS[0]:
+            if root.is_symlink() and relative in SKILL_LOCATIONS[1:]:
                 primary = base / SKILL_LOCATIONS[0]
                 target = root.parent / root.readlink()
                 if (Path(os.path.abspath(target)) != primary or primary.is_symlink()
@@ -199,9 +203,56 @@ def discover(roots, *, legacy=False):
     return found[0]
 
 
+def audit(bases):
+    """Inventory explicit roots without selecting a winner or trusting file contents."""
+    copies, errors = {}, []
+    for base in bases:
+        base = base.expanduser().absolute()
+        if not base.is_dir() or base.is_symlink():
+            errors.append(f'not a plain base directory: {base}')
+            continue
+        for relative in (*SKILL_LOCATIONS, KIRO_LOCATION):
+            location = base / relative
+            try:
+                # Check each layout before inspecting files. Only the two known
+                # Gemini links may resolve to the same physical Agents copy.
+                skill_location(location)
+                try:
+                    location.lstat()
+                except FileNotFoundError:
+                    continue
+                root = discover([location])
+                if root.is_symlink() or not root.is_dir():
+                    raise ValueError('unexpected skill root or link')
+                if root in copies:
+                    print(f'Alias: {location} -> {root}')
+                    continue
+                body = root / 'SKILL.md'
+                info = body.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError('expected plain SKILL.md')
+                data = body.read_bytes()
+                version = release_version(root, source=False, skill_bytes=data)
+                copies[root] = (version, hashlib.sha256(data).hexdigest())
+                print(f'{root}: {version}  SKILL.md SHA-256 {copies[root][1]}')
+            except (OSError, ValueError) as exc:
+                errors.append(f'{location}: {exc}')
+    for error in errors:
+        print('Unverified:', error)
+    if len(copies) > 1:
+        kind = 'Conflicting' if len(set(copies.values())) > 1 else 'Duplicate'
+        print(f'{kind} Intent copies. Do not infer loader priority.')
+    elif not copies:
+        print('No readable Intent copy in the requested roots.')
+    print('Discovery only; verify package bytes with --installed and check the actual host load separately.')
+    return int(bool(errors) or len(copies) != 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     action = parser.add_mutually_exclusive_group()
+    action.add_argument('--audit', type=Path, action='append', metavar='BASE',
+                        help='list Intent copies under an explicit project or home; repeat for multiple bases')
     action.add_argument('--installed', type=Path, action='append', metavar='DIR',
                         help='skill directory to check; repeat to detect duplicates (default: Agents and Gemini)')
     action.add_argument('--install', type=Path, metavar='NEW_DIR', help='create a new directory; never overwrite')
@@ -210,6 +261,10 @@ def main():
     parser.add_argument('--from', dest='export', type=Path, metavar='EXPORT',
                         help='verified baseline.py export required for --legacy --install')
     args = parser.parse_args()
+    if args.audit:
+        if args.legacy or args.export:
+            parser.error('--audit cannot select or install a legacy release')
+        return audit(args.audit)
     if args.package and args.legacy:
         parser.error('the experimental ZIP route never repackages the legacy release')
     if bool(args.export) != bool(args.install and args.legacy):

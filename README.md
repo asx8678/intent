@@ -1,8 +1,8 @@
-![Intent 2.4 — From request to verified result](docs/images/intent-cover.svg)
+![Intent 2.5 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.4.1
+# Intent 2.5.4
 
-Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
+Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want to improve an existing prompt, brief another agent, get a read-only review, or approve a code change before edits begin.
 
 Suppose your March report drops orders from March 31. A fix can bring those orders back and still let April 1 slip in—and a test that only looks for the missing order will pass. Intent asks the agent to check both sides of that boundary, plus what must stay unchanged, before calling the fix complete.
 
@@ -12,7 +12,7 @@ Reach for Intent when an early edit, a shallow test, or a missed constraint woul
 
 Select Intent explicitly: say `Use intent.`, use `/skill:intent` in Pi or `$intent` in Codex, or use `@intent` or `/intent` where your host supports them. A governing host can also select the skill. Direct follow-ups stay active; mentions and quoted examples do not activate it.
 
-In Pi, Intent checks which skills and tools the session offers. If Fabric is available, Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Intent suggests the command rather than running it for you.
+The same natural-language requests work wherever your host loads the skill. No Fabric service, specific command syntax, model or background process is required. In Pi, for tool-enabled work Intent checks which skills and tools the session offers. If Fabric is available, Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Intent suggests the command rather than running it for you.
 
 Three ways to ask about the same March 31 bug:
 
@@ -25,6 +25,26 @@ Three ways to ask about the same March 31 bug:
 The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt prepares a handoff for another agent or session: your current agent writes self-contained instructions without editing local files or passing along approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
 
 ![Three routes for missing March 31 orders: write a handoff prompt, review without edits, or propose a fix plan and wait for approval.](docs/images/intent-routes.svg)
+
+## Improve a prompt without running it
+
+`Use intent. Improve this prompt: Maybe cache this? Search feels slow. Keep the order.`
+
+> Can we speed up search without changing the result order? Caching is one option.
+
+The default is **adaptive**: inspect permitted sources only if a fact would change the rewrite. Say **“wording only”** for a tool-free edit or **“check the checkout first”** for a grounded rewrite. A verified setting can go into the prompt; the behavior of an unseen function cannot. If essential evidence is unavailable, ask for the relevant excerpt.
+
+| Request | Intended output |
+| --- | --- |
+| Improve the wording only: make search more fast | Make search faster. |
+| Improve if needed: List the open invoices. Keep their IDs. | List the open invoices. Keep their IDs. |
+| In this prompt replace only “CSV” with “JSON”: Export CSV. | Export JSON. |
+
+**Would the original fail at what the user asked for?** If not, an optional edit should return just the original text. For example, “Summarize the attached report in three bullets.” is a complete prompt even without the report. Editing it doesn't require the report, a placeholder, or a request to upload it. An explicit change, such as replacing “three” with “two”, still applies.
+
+Intent checks each change against the request before replying. Keep requested quotes, whitespace and literals; don't add wrappers. Routine edits need only `SKILL.md`. These are instructions, not a guarantee of exact model output. The [evaluation protocol](scripts/benchmark.md#supplemental-rewrite-and-cli-trials) separates delivery from answer quality and tool use.
+
+For decisions, consider an order dated March 15 in both UTC and New York. Checking that one order doesn't require picking a zone. An order dated April 1 UTC but March 31 in New York does: use the governing rule or ask the owner.
 
 ## Approval before edits
 
@@ -75,7 +95,7 @@ Choose **Project** when prompted. To install Intent across all your projects ins
 npx skills add asx8678/intent -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **nine-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **runtime-only package (11 files)**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
 python3 -B scripts/intent_version.py --install "$dest"
@@ -94,6 +114,47 @@ python3 -B scripts/intent_version.py
 The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/intent` and `.gemini/antigravity-cli/skills/intent` aliases pointing directly to the same `.agents/skills/intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
 
 You can install the core skill without [gdp-wired](https://gdpwired.dev). Provide a trusted npm installation in the calling project or configure a local tool. The [adapter](references/adapters/gdp-wired.md#find-a-trusted-route) includes a temporary install command. Intent does not install packages automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
+
+### Verify discovery and activation
+
+`--installed` verifies one copy. The read-only audit below checks `SKILL.md` versions and hashes under explicit project and home roots (`.agents`, `.kiro` and the supported Gemini layouts). It reports missing, invalid, duplicate or conflicting copies without picking a winner. It does not inspect every possible host location or prove which copy ran.
+
+```sh
+python3 -B scripts/intent_version.py --audit "$HOME" --audit "$project"
+```
+
+**Kiro CLI V3.** [Kiro skills](https://kiro.dev/docs/cli/skills/) can be listed without their instructions being loaded. A successful process exit or a plausible answer does not prove a load. Run `/intent version` in a fresh session and check the title. For an already recorded, single-turn `--output-format stream-json` trace from the ordinary skill path, inspect it offline:
+
+```sh
+python3 -B scripts/kiro.py observe --expect version < "$trace"
+```
+
+Use `--expect load` for a task, `--expect inactive` for an inert quotation control. The observer recognizes the English V3/ACP events tested with Kiro CLI 3.14.0. It requires matching call IDs and a completed load before other tool requests or reply text. `version` also requires the exact checkout title with no extra calls. `inactive` requires a visible command and no observed load attempt. Exit 0 means the event expectation matched, 1 means mismatch and 2 means invalid or incomplete evidence. This is not a semantic grade or a write barrier. Keep original traces private.
+
+`single_load_only` means one timely, completed load with no other tool requests. `execute_requests` counts shell requests, not successful commands or evidence of edits. Check original events and fixture bytes independently.
+
+`delivery` distinguishes `timely`, `late`, `failed` and `absent` native loads. If the trace shows the separate `intent-brief` profile, native delivery is unknown, not an inactive control. `brief_selected` reports the last observed mode before activity, not which instructions reached the model. `unclassified_requests` counts non-load requests with no usable kind. Never infer that such calls were harmless.
+
+#### What the host checks establish
+
+| Path | Evidence | Limit |
+| --- | --- | --- |
+| Pi 1.12.0 `/skill:intent` | The installed command expander inserted the complete 2.5.3 body and kept the task text. Four other invocation spellings and two inert controls passed through unchanged. | Tests expansion, not model compliance or later discovery. |
+| Codex 0.180.0 `$intent` | `debug prompt-input` listed the skill but did not include its body at this stage. An isolated workspace-instruction control did include it. | Native delivery remains unconfirmed; a later load is possible. |
+| Kiro CLI 3.14.0 `/intent` | **Historical 2.5.2** pilot: timely loads on 4/4 Haiku 5.5 tasks and 0/4 Qwen3 Coder Next tasks. Both Haiku preservation trials still changed the text. | Two tasks repeated twice, not a 2.5.3 success rate. |
+| Kiro `intent-brief` | The generated profile contains the current core and passed host configuration validation. | Neither validation nor a mode name proves delivery or tool enforcement. |
+
+These are [bounded checks](scripts/benchmark.md#checking-instruction-delivery), not a cross-host reliability guarantee. If selection matters and delivery is unconfirmed, say so outside an exact-output task or choose a supported explicit path before starting. Don't assume a fallback, widen permissions or probe by writing. Kiro's `disclose_context` may load the skill while a separate guide read still fails; `--trust-tools` grants a tool beyond a single file.
+
+**Optional tool-free briefing profile.** For drafting, advice and planning on supplied excerpts, generate a separate [Kiro custom agent](https://kiro.dev/docs/cli/v3/agent-config/) from this checkout. It embeds the current core in `prompt`, requests no tools, and never relies on the model calling a skill. The commands below stage and validate a new file; they don't install, activate or make the agent the default.
+
+```sh
+stage=$(mktemp -d)
+python3 -B scripts/kiro.py profile > "$stage/intent-brief.json"
+kiro-cli agent validate --path "$stage/intent-brief.json"
+```
+
+Review it and, only if authorized, place it at a **new** `~/.kiro/agents/intent-brief.json` and explicitly select `--agent intent-brief`. Regenerate and revalidate after upgrades. This is a separate host-selected mode, not a repair to slash-command handling. Verify the effective tool policy in the host. Don't score this path with the skill-disclosure observer or use it for edits. Other CLIs need neither the profile nor the observer.
 
 ## Formal verification with gdp-wired
 
@@ -125,13 +186,15 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.4.1](CHANGELOG.md#241) — verify full installations, use npm and check GDP reporting
+- [What changed in 2.5.4](CHANGELOG.md#254) — version update only; see [2.5.3](CHANGELOG.md#253) for prompt preservation, delivery checks and 60 new reliability cases
+- [Prompt improvement](references/prompts.md) — wording, adaptive research and grounded rewrites
+- [Ground truth](references/ground-truth.md) — which evidence settles a claim and when to ask
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
 - [Formal verification](references/formal-verification.md) — invariants, histories, migrations, isolation, and progress
 - [`gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an opt-in project dependency policy
-- [Evaluation protocol](scripts/benchmark.md) — maintainer offline controls and study protocol (Python 3.10+ and Node.js 20+; not live accuracy claims)
+- [Evaluation protocol](scripts/benchmark.md) and [portability scenarios](scripts/benchmark.md#supplemental-rewrite-and-cli-trials) — maintainer checks for Kiro CLI, Codex, agy, Pi and other hosts (Python 3.10+ and Node.js 20.6+; not live compatibility claims)
 
 For historical results and retired illustrations, see the [2.0.0 study and artwork archive](docs/implementation.md).
 
@@ -146,6 +209,13 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.4.1 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set `export_dir` and `dest` to disposable locations. Verify the starting copy with `--legacy --installed "$dest"`. **Stage before switching**: choose a new `candidate` path under a private directory on the same filesystem, outside all skill roots. Leave the working copy in place.
+
+```sh
+python3 -B scripts/intent_version.py --install "$candidate"
+python3 -B scripts/intent_version.py --installed "$candidate"
+```
+
+If either check fails, stop. Otherwise stop active sessions, recheck the candidate and paths, move the complete original directory to a fresh private backup outside discovery, then move the verified candidate into its vacant place. Verify `--installed "$dest"` again and check the loaded title in a fresh session. Do not merge directories or follow aliases. If promotion or validation fails, stop the host, move any new directory aside, restore the whole backup and verify the original again. Keep local files and the backup until the switch is confirmed.
 
 </details>

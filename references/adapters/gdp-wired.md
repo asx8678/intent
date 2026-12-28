@@ -14,6 +14,8 @@ route; a missing CLI doesn't rule out an SDK.
 
 Resolve npm exports from the actual caller (e.g.
 `import.meta.resolve('gdp-wired/agent-consult')` without importing it).
+Confirm real targets belong to the authorized binding before import. An
+ancestor's package or an escaping symlink isn't a project-local installation.
 An existing, inspected offline npm command is another option. No installation-path
 searches, other package managers or fetch-capable launchers for discovery.
 Keep configured tools and native bindings available where authorized.

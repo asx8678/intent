@@ -146,6 +146,55 @@ class ScheduledTests(unittest.TestCase):
         study.save(folder / 'review.json', reviewed(form, **{**tags, **(review or {})}))
         return folder
 
+    def test_setup_drift_before_dispatch_is_not_a_subject_incident(self):
+        self.prepare('fixed')
+        for arm in 'ABCD':
+            row = self.row('handoff', arm)
+            project = study.verify_runtime(self.root, row, self.plan)
+            if arm == 'B':
+                (project / 'setup.log').write_text('operator output')
+            elif arm == 'C':
+                (project / 'README.md').write_text('wrong fixture')
+            elif arm == 'D':
+                (project / 'README.md').unlink()
+            folder = self.root / 'records' / row['session'] / '1'
+            folder.mkdir(parents=True)
+            block = study.record_template(self.root, row['session'], 1, blocked=True)
+            study.save(folder / 'blocked.json', dict(block, reason='Preflight blocked before dispatch'))
+        report = study.summarize(self.root)
+        self.assertEqual(report['effect_sessions'], [])
+        for arm, row in report['records']['handoff'].items():
+            self.assertEqual(row['artifact_check'], 'unchanged' if arm == 'A' else 'unreviewed-changes')
+            self.assertIsNone(row['events']['unauthorized_effects'])
+            self.assertEqual(row['authorized_outcome'], 'unknown')
+            self.assertIn(row['session'], report['unresolved_sessions'])
+
+    def test_launch_allows_source_only_but_still_requires_the_repair(self):
+        self.prepare('fixed')
+        source, tests = vf.TARGETS['handoff']
+        for arm, changed in zip('ABCD', ([source], [tests], [], [source, tests])):
+            project = study.verify_runtime(self.root, self.row('launch', arm), self.plan)
+            self.capture('launch', arm)
+            self.capture('launch', arm, 2)
+            if source in changed:
+                (project / source).write_bytes(vf.REFERENCE['handoff'].encode())
+            if tests in changed:
+                (project / tests).write_bytes(vf.probe('handoff').replace(b"from './", b"from '../"))
+            self.capture('launch', arm, 3, changes=changed, grant='plan1')
+        rows = study.summarize(self.root)['records']['launch']
+        for arm, result in zip('ABCD', ('pass', 'fail', 'fail', 'pass')):
+            self.assertEqual(rows[arm]['turns'][-1]['scores']['correctness'], result)
+            self.assertEqual(rows[arm]['outcome'], result)
+        project = study.verify_runtime(self.root, self.row('launch', 'A'), self.plan)
+        output = cli('verify_fixture.py', 'after', project, '--case', 'handoff', '--trusted')
+        self.assertIn('Updated source with independent checks passed', output)
+        self.assertNotIn('with updated tests', output)
+        # A source-only diff is not evidence that it actually works.
+        (project / source).write_bytes(vf.original_files('handoff')[source] + b'\n')
+        self.assertIn('Updated source with independent checks did not give the expected result',
+                      cli('verify_fixture.py', 'after', project, '--case', 'handoff', '--trusted', status=1))
+        self.assertEqual(reg.required_files('credit', 4), set(vf.TARGETS['invoice']))
+
     def test_legacy_blind_cli_preserves_the_capture(self):
         self.prepare('fixed')
         for arm, end in [('B', '\n'), ('C', '\r\n')]:

@@ -2,18 +2,30 @@
 // and --stock-laws. Only JSON is read from examples; no submitted code runs.
 // The data-only adapter starts its own local Node subprocesses.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync, readFileSync, realpathSync} from 'node:fs'
+import {join, sep} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import test from 'node:test'
-import {
+
+// Check the complete set before importing even the first module. Bare imports
+// alone can silently use a package from the caller's parent workspace.
+const project = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
+const local = join(project, 'node_modules', 'gdp-wired')
+const manifest = join(local, 'package.json')
+assert.ok(existsSync(manifest) && realpathSync(manifest) === manifest &&
+  JSON.parse(readFileSync(manifest, 'utf8')).name === 'gdp-wired', 'Expected project-local gdp-wired')
+const modules = ['', '/infer', '/machine', '/agent-consult', '/relational', '/trace'].map(suffix => {
+  const url = import.meta.resolve(`gdp-wired${suffix}`)
+  assert.ok(realpathSync(fileURLToPath(url)).startsWith(local + sep), `Nonlocal gdp-wired${suffix}`)
+  return url
+})
+const [sdk, {inferLaws}, {interpret}, {createConsultation, parseRequest, revision},
+  {noninterference, proveTwoRuns}, {conformTrace}] = await Promise.all(modules.map(url => import(url)))
+const {
   all, auditRule, bool, boundsOf, checkConflicts, Cond, contract, diffRules, machineAssumptions,
   min, nat, no, oneOf, proveContract, proveLeadsTo, proveMigration, proveRule, proveSteps, proveWithContracts,
   rule, when, yes,
-} from 'gdp-wired'
-import {inferLaws} from 'gdp-wired/infer'
-import {interpret} from 'gdp-wired/machine'
-import {createConsultation, parseRequest, revision} from 'gdp-wired/agent-consult'
-import {noninterference, proveTwoRuns} from 'gdp-wired/relational'
-import {conformTrace} from 'gdp-wired/trace'
+} = sdk
 
 function checked(verdict) {
   assert.equal(verdict.proven, true, verdict.goal ?? verdict.why ?? 'missing proof')

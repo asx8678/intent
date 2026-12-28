@@ -24,7 +24,7 @@ jobs:
       - name: Check runtime, release inventory and evaluator
         run: |
           python3 -B scripts/regression.py selftest
-          python3 -B -m unittest discover -s scripts
+          python3 -B scripts/check_release.py
           python3 -B scripts/verify_fixture.py selftest
       - name: Verify GDP laws and counterexamples
         run: |
